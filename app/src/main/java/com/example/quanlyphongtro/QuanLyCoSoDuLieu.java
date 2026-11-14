@@ -18,7 +18,7 @@ import com.example.quanlyphongtro.model.ModelPhong;
 public class QuanLyCoSoDuLieu extends SQLiteOpenHelper {
 
     private static final String DATABASE_NAME = "quanlyphongtro.db";
-    private static final int DATABASE_VERSION = 20; // Tăng version lên 20 để tránh lỗi downgrade
+    private static final int DATABASE_VERSION = 21; // Tăng version lên 21 để nạp thêm cột thông tin Chủ nhà Bên A
 
     public QuanLyCoSoDuLieu(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -26,13 +26,16 @@ public class QuanLyCoSoDuLieu extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        // 1. Tạo bảng Người Dùng
+        // 1. Tạo bảng Người Dùng (Bổ sung Họ tên Chủ nhà, SĐT, CCCD)
         String sqlUser = "CREATE TABLE NguoiDung (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "tenDangNhap TEXT UNIQUE, " +
-                "matKhau TEXT)";
+                "matKhau TEXT, " +
+                "hoTenChuNha TEXT, " +
+                "sdtChuNha TEXT, " +
+                "cccdChuNha TEXT)";
         db.execSQL(sqlUser);
-        db.execSQL("INSERT INTO NguoiDung(tenDangNhap, matKhau) VALUES('admin', '123456')");
+        db.execSQL("INSERT INTO NguoiDung(tenDangNhap, matKhau, hoTenChuNha, sdtChuNha, cccdChuNha) VALUES('admin', '123456', 'Nguyễn Văn A', '0987654321', '001090123456')");
 
         // 2. Tạo bảng Phòng Trọ
         String sqlPhong = "CREATE TABLE PhongTro (" +
@@ -177,10 +180,17 @@ public class QuanLyCoSoDuLieu extends SQLiteOpenHelper {
     public boolean dangkyFull(String taiKhoan, String matKhau, String hoTen, String sdt, String cccd) {
         SQLiteDatabase db = this.getWritableDatabase();
         try {
-            db.execSQL("CREATE TABLE IF NOT EXISTS NguoiDung (id INTEGER PRIMARY KEY AUTOINCREMENT, tenDangNhap TEXT UNIQUE, matKhau TEXT)");
+            db.execSQL("CREATE TABLE IF NOT EXISTS NguoiDung (id INTEGER PRIMARY KEY AUTOINCREMENT, tenDangNhap TEXT UNIQUE, matKhau TEXT, hoTenChuNha TEXT, sdtChuNha TEXT, cccdChuNha TEXT)");
+            try { db.execSQL("ALTER TABLE NguoiDung ADD COLUMN hoTenChuNha TEXT"); } catch (Exception ignored) {}
+            try { db.execSQL("ALTER TABLE NguoiDung ADD COLUMN sdtChuNha TEXT"); } catch (Exception ignored) {}
+            try { db.execSQL("ALTER TABLE NguoiDung ADD COLUMN cccdChuNha TEXT"); } catch (Exception ignored) {}
+
             ContentValues values = new ContentValues();
             values.put("tenDangNhap", taiKhoan);
             values.put("matKhau", matKhau);
+            values.put("hoTenChuNha", hoTen);
+            values.put("sdtChuNha", sdt);
+            values.put("cccdChuNha", cccd);
             long result = db.insert("NguoiDung", null, values);
             db.close();
             return result != -1;
@@ -188,6 +198,26 @@ public class QuanLyCoSoDuLieu extends SQLiteOpenHelper {
             db.close();
             return false;
         }
+    }
+
+    public String[] getThongTinChuNha(String username) {
+        String[] info = new String[]{"Nguyễn Văn A", "0987654321", "001090123456"};
+        SQLiteDatabase db = this.getReadableDatabase();
+        try {
+            String targetUser = (username != null && !username.trim().isEmpty()) ? username : getUser();
+            Cursor cursor = db.rawQuery("SELECT hoTenChuNha, sdtChuNha, cccdChuNha FROM NguoiDung WHERE tenDangNhap = ?", new String[]{targetUser});
+            if (cursor.moveToFirst()) {
+                String hoTen = cursor.getString(0);
+                String sdt = cursor.getString(1);
+                String cccd = cursor.getString(2);
+                if (hoTen != null && !hoTen.trim().isEmpty()) info[0] = hoTen;
+                if (sdt != null && !sdt.trim().isEmpty()) info[1] = sdt;
+                if (cccd != null && !cccd.trim().isEmpty()) info[2] = cccd;
+            }
+            cursor.close();
+        } catch (Exception ignored) {}
+        db.close();
+        return info;
     }
 
     // --- CÁC HÀM XỬ LÝ PHÒNG TRỌ (CRUD) ---

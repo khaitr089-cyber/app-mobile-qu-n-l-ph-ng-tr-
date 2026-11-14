@@ -294,6 +294,14 @@ public class QuanLyHopDong extends AppCompatActivity {
             String autoMaHD = "HD_" + System.currentTimeMillis();
             if (txtMahopdong != null) txtMahopdong.setText(autoMaHD);
 
+            // Nạp tự động thông tin BÊN A (Chủ nhà) từ CSDL dựa trên tài khoản đang đăng nhập
+            if (dbHelper != null) {
+                String[] infoChuNha = dbHelper.getThongTinChuNha(UserSession.currentUser);
+                if (txtTenchunha != null) txtTenchunha.setText(infoChuNha[0]);
+                if (txtSdtchunha != null) txtSdtchunha.setText(infoChuNha[1]);
+                if (txtCccdchunha != null) txtCccdchunha.setText(infoChuNha[2]);
+            }
+
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
             Calendar cal = Calendar.getInstance();
             String ngayHienTai = sdf.format(cal.getTime());
