@@ -171,7 +171,7 @@ public class QuanLyPhong extends AppCompatActivity {
                         loadDanhSachPhong("");
                         lamMoiForm();
                     } else {
-                        Toast.makeText(QuanLyPhong.this, "Xóa thất bại!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(QuanLyPhong.this, "Không thể xóa! Phòng này đang có khách thuê.", Toast.LENGTH_LONG).show();
                     }
                 });
             });

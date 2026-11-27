@@ -2,6 +2,7 @@ package com.example.quanlyphongtro;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
@@ -34,6 +35,7 @@ public class QuanLyHopDong extends AppCompatActivity {
     ListView lvHopdong;
 
     QuanLyCoSoDuLieu dbHelper;
+    private ModelNguoiThue selectedTenant = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,6 +71,14 @@ public class QuanLyHopDong extends AppCompatActivity {
                 btnQuayLaiHopDong.setOnClickListener(v -> finish());
             }
 
+            // Gắn sự kiện chọn lịch DatePickerDialog cho ngày bắt đầu và kết thúc (Không cho phép gõ phím trực tiếp)
+            if (txtNgaybatdau != null) {
+                txtNgaybatdau.setOnClickListener(v -> showDatePickerDialog(txtNgaybatdau));
+            }
+            if (txtNgayketthuc != null) {
+                txtNgayketthuc.setOnClickListener(v -> showDatePickerDialog(txtNgayketthuc));
+            }
+
             // Nạp dữ liệu vào Spinner và Auto điền thông tin mặc định
             loadSpinnerData();
             autoDienThongTinMacDinh();
@@ -92,6 +102,7 @@ public class QuanLyHopDong extends AppCompatActivity {
                                             String ntSdt = nt.getSoDienThoai() != null ? nt.getSoDienThoai() : "";
                                             String ntTen = nt.getHoTen() != null ? nt.getHoTen() : "";
                                             if ((!sdt.isEmpty() && ntSdt.equals(sdt)) || (!ntTen.isEmpty() && selectedNguoiThue.contains(ntTen))) {
+                                                selectedTenant = nt; // Lưu lại tenant được chọn
                                                 String phongThueCuaHo = nt.getPhongThue();
                                                 if (phongThueCuaHo != null && !phongThueCuaHo.isEmpty() && spnPhongthue != null) {
                                                     chonItemSpinnerTheoGiaTri(spnPhongthue, phongThueCuaHo);
@@ -131,7 +142,9 @@ public class QuanLyHopDong extends AppCompatActivity {
                     }
 
                     @Override
-                    public void onNothingSelected(AdapterView<?> parent) {}
+                    public void onNothingSelected(AdapterView<?> parent) {
+                        selectedTenant = null;
+                    }
                 });
             }
 
@@ -173,9 +186,32 @@ public class QuanLyHopDong extends AppCompatActivity {
                             String ngayTTDau = txtNgaythanhtoandautien != null && txtNgaythanhtoandautien.getText() != null ? txtNgaythanhtoandautien.getText().toString().trim() : "";
                             String ghiChu = txtGhichu != null && txtGhichu.getText() != null ? txtGhichu.getText().toString().trim() : "";
 
-                            if (maHD.isEmpty() || ngayBD.isEmpty() || giaStr.isEmpty() || cocStr.isEmpty()) {
+                            if (maHD.isEmpty() || ngayBD.isEmpty() || ngayKT.isEmpty() || giaStr.isEmpty() || cocStr.isEmpty()) {
                                 Toast.makeText(QuanLyHopDong.this, "Vui lòng nhập đầy đủ thông tin bắt buộc!", Toast.LENGTH_SHORT).show();
                                 return;
+                            }
+
+                            // Ràng buộc 1: Ngày bắt đầu <= Ngày kết thúc
+                            SimpleDateFormat sdfCheck = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+                            try {
+                                Date dStart = sdfCheck.parse(ngayBD);
+                                Date dEnd = sdfCheck.parse(ngayKT);
+                                if (dStart != null && dEnd != null && dStart.after(dEnd)) {
+                                    Toast.makeText(QuanLyHopDong.this, "Lỗi: Ngày bắt đầu hợp đồng không được lớn hơn ngày kết thúc!", Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                            } catch (Exception ignored) {}
+
+                            // Ràng buộc 2: Ngày bắt đầu hợp đồng phải <= ngày chuyển đi của khách thuê (ngayChuyenDi)
+                            if (selectedTenant != null && selectedTenant.getNgayChuyenDi() != null && !selectedTenant.getNgayChuyenDi().isEmpty()) {
+                                try {
+                                    Date dStart = sdfCheck.parse(ngayBD);
+                                    Date dMoveOut = sdfCheck.parse(selectedTenant.getNgayChuyenDi());
+                                    if (dStart != null && dMoveOut != null && dStart.after(dMoveOut)) {
+                                        Toast.makeText(QuanLyHopDong.this, "Lỗi: Ngày bắt đầu hợp đồng không được lớn hơn ngày chuyển đi của khách thuê!", Toast.LENGTH_LONG).show();
+                                        return;
+                                    }
+                                } catch (Exception ignored) {}
                             }
 
                             String phongChon = (spnPhongthue != null && spnPhongthue.getSelectedItem() != null) ? spnPhongthue.getSelectedItem().toString() : "";
@@ -191,6 +227,7 @@ public class QuanLyHopDong extends AppCompatActivity {
                                 Toast.makeText(QuanLyHopDong.this, "Lỗi: Phòng này đã có hợp đồng hiệu lực trong khoảng thời gian này!", Toast.LENGTH_LONG).show();
                                 return;
                             }
+
                             double giaThue = 0;
                             double tienCoc = 0;
                             try {
@@ -272,6 +309,20 @@ public class QuanLyHopDong extends AppCompatActivity {
         }
     }
 
+    private void showDatePickerDialog(TextInputEditText edt) {
+        Calendar calendar = Calendar.getInstance();
+        int year = calendar.get(Calendar.YEAR);
+        int month = calendar.get(Calendar.MONTH);
+        int day = calendar.get(Calendar.DAY_OF_MONTH);
+
+        DatePickerDialog datePickerDialog = new DatePickerDialog(this, (view, selectedYear, selectedMonth, selectedDay) -> {
+            String dateStr = String.format(Locale.getDefault(), "%02d/%02d/%d", selectedDay, selectedMonth + 1, selectedYear);
+            edt.setText(dateStr);
+        }, year, month, day);
+
+        datePickerDialog.show();
+    }
+
     private void chonItemSpinnerTheoGiaTri(Spinner spinner, String giaTri) {
         try {
             if (spinner == null || spinner.getAdapter() == null || giaTri == null) return;
@@ -293,14 +344,6 @@ public class QuanLyHopDong extends AppCompatActivity {
         try {
             String autoMaHD = "HD_" + System.currentTimeMillis();
             if (txtMahopdong != null) txtMahopdong.setText(autoMaHD);
-
-            // Nạp tự động thông tin BÊN A (Chủ nhà) từ CSDL dựa trên tài khoản đang đăng nhập
-            if (dbHelper != null) {
-                String[] infoChuNha = dbHelper.getThongTinChuNha(UserSession.currentUser);
-                if (txtTenchunha != null) txtTenchunha.setText(infoChuNha[0]);
-                if (txtSdtchunha != null) txtSdtchunha.setText(infoChuNha[1]);
-                if (txtCccdchunha != null) txtCccdchunha.setText(infoChuNha[2]);
-            }
 
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
             Calendar cal = Calendar.getInstance();

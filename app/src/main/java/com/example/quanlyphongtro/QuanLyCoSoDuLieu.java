@@ -47,6 +47,8 @@ public class QuanLyCoSoDuLieu extends SQLiteOpenHelper {
                 "tang TEXT, " +
                 "dienTich TEXT, " +
                 "username TEXT)";
+
+
         db.execSQL(sqlPhong);
 
         // 3. Tạo bảng Người Thuê
@@ -283,6 +285,24 @@ public class QuanLyCoSoDuLieu extends SQLiteOpenHelper {
     }
 
     public boolean xoaPhong(String maPhong) {
+        SQLiteDatabase dbRead = this.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = dbRead.rawQuery("SELECT trangThai FROM PhongTro WHERE maPhong = ? AND username = ?", new String[]{maPhong, getUser()});
+            if (cursor != null && cursor.moveToFirst()) {
+                String trangThai = cursor.getString(0);
+                if (trangThai != null && (trangThai.toLowerCase().contains("đang thuê") || trangThai.toLowerCase().contains("thuê"))) {
+                    cursor.close();
+                    dbRead.close();
+                    return false; // Chặn xóa phòng đang cho thuê!
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) cursor.close();
+            dbRead.close();
+        }
+
         SQLiteDatabase db = this.getWritableDatabase();
         int rows = db.delete("PhongTro", "maPhong = ? AND username = ?", new String[]{maPhong, getUser()});
         db.close();
